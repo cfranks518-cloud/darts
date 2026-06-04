@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>🎯 Cricket Darts Scorer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg-primary: #ffffff;
+    --bg-secondary: #f5f5f3;
+    --bg-tertiary: #eeede9;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --border-light: rgba(0,0,0,0.12);
+    --border-med: rgba(0,0,0,0.2);
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --green-light: #E1F5EE;
+    --green-border: #9FE1CB;
+    --blue: #185FA5;
+    --amber-bg: #FAEEDA;
+    --amber-text: #633806;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-primary: #1c1c1a;
+      --bg-secondary: #262624;
+      --bg-tertiary: #2e2e2b;
+      --text-primary: #f0efe9;
+      --text-secondary: #9a9a94;
+      --border-light: rgba(255,255,255,0.1);
+      --border-med: rgba(255,255,255,0.18);
+      --green-light: #0a2e20;
+      --green-border: #0F6E56;
+      --amber-bg: #2e1f08;
+      --amber-text: #FAC775;
+    }
+  }
+  body {
+    font-family: var(--font);
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  #app {
+    width: 100%;
+    max-width: 480px;
+    padding: 12px;
+    padding-bottom: 40px;
+  }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  h1 { font-size: 22px; font-weight: 600; color: var(--text-primary); margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+
+  .setup-card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .setup-card h2 {
+    font-size: 11px; font-weight: 500; color: var(--text-secondary);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px;
+  }
+  .mode-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .mode-btn {
+    padding: 11px 8px; font-size: 14px; font-weight: 500;
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary); color: var(--text-primary);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .mode-btn.selected { background: var(--green); color: #fff; border-color: var(--green); }
+  .mode-btn:hover:not(.selected) { background: var(--bg-secondary); }
+
+  .player-list { display: flex; flex-direction: column; gap: 7px; }
+  .player-row { display: flex; gap: 7px; align-items: center; }
+  .player-row input {
+    flex: 1; height: 38px; padding: 0 12px; font-size: 14px;
+    border: 0.5px solid var(--border-med); border-radius: var(--radius-md);
+    background: var(--bg-secondary); color: var(--text-primary);
+    outline: none; font-family: var(--font);
+  }
+  .player-row input:focus { border-color: var(--green); }
+  .rm-btn {
+    width: 32px; height: 32px; border-radius: 50%;
+    border: 0.5px solid var(--border-med);
+    background: var(--bg-secondary); color: var(--text-secondary);
+    cursor: pointer; font-size: 18px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .add-player-btn {
+    padding: 9px; width: 100%; font-size: 13px;
+    border: 0.5px dashed var(--border-med);
+    border-radius: var(--radius-md);
+    background: transparent; color: var(--text-secondary);
+    cursor: pointer; margin-top: 6px; font-family: var(--font);
+  }
+  .add-player-btn:hover { background: var(--bg-secondary); }
+
+  .start-btn {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 600;
+    background: var(--green); color: #fff; border: none;
+    border-radius: var(--radius-md); cursor: pointer; margin-top: 10px;
+    font-family: var(--font); letter-spacing: 0.01em;
+  }
+  .start-btn:hover { background: var(--green-dark); }
+  .start-btn:disabled { background: var(--bg-secondary); color: var(--text-secondary); cursor: not-allowed; }
+
+  /* GAME */
+  .turn-banner {
+    background: var(--green); color: #fff;
+    padding: 10px 14px; border-radius: var(--radius-md);
+    margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .turn-banner .label { font-size: 11px; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.05em; }
+  .turn-banner .name { font-size: 17px; font-weight: 600; }
+  .turn-banner .throws { font-size: 13px; opacity: 0.9; }
+
+  .scoreboard {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    overflow: hidden; margin-bottom: 8px;
+  }
+  .sb-header {
+    display: grid;
+    background: var(--bg-secondary);
+    border-bottom: 0.5px solid var(--border-light);
+    padding: 7px 10px;
+  }
+  .sb-col-num { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-align: center; width: 36px; }
+  .sb-col-player { font-size: 11px; font-weight: 500; color: var(--text-secondary); text-align: center; flex: 1; min-width: 0; }
+
+  .sb-row {
+    display: grid; padding: 0 10px;
+    border-bottom: 0.5px solid var(--border-light);
+    min-height: 40px; align-items: center;
+    cursor: pointer; transition: background 0.1s;
+  }
+  .sb-row:last-child { border-bottom: none; }
+  .sb-row:hover { background: var(--bg-secondary); }
+  .sb-row.closed-row { background: var(--bg-secondary); opacity: 0.6; }
+
+  .num-label { width: 36px; font-size: 16px; font-weight: 600; color: var(--text-primary); text-align: center; }
+  .num-label.bull { font-size: 12px; }
+
+  .mark-cell {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px;
+  }
+  .mark {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 1.5px solid var(--border-med);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--text-secondary);
+    transition: all 0.15s; flex-shrink: 0;
+  }
+  .mark.hit { background: var(--green); border-color: var(--green); color: #fff; font-weight: 600; }
+  .closed-x { font-size: 20px; font-weight: 700; color: var(--blue); letter-spacing: -1px; }
+  .pts-chip {
+    font-size: 11px; font-weight: 600; padding: 2px 6px;
+    background: var(--amber-bg); color: var(--amber-text);
+    border-radius: 10px; white-space: nowrap;
+  }
+
+  .input-area {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 12px; margin-bottom: 8px;
+  }
+  .input-label { font-size: 11px; color: var(--text-secondary); margin-bottom: 9px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .num-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .num-btn {
+    padding: 13px 4px; font-size: 16px; font-weight: 600;
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius-md);
+    background: var(--bg-primary); color: var(--text-primary);
+    cursor: pointer; transition: all 0.1s;
+    position: relative; font-family: var(--font);
+  }
+  .num-btn:active { transform: scale(0.94); background: var(--bg-secondary); }
+  .num-btn.closed-btn { background: var(--bg-secondary); color: var(--text-secondary); }
+  .num-btn.my-closed { background: var(--green-light); border-color: var(--green-border); color: var(--green-dark); }
+  .num-btn.bull-btn { font-size: 12px; }
+  .num-btn .mini-x { font-size: 10px; color: var(--blue); position: absolute; top: 3px; right: 5px; }
+  .num-btn.miss-btn { font-size: 12px; color: var(--text-secondary); }
+
+  .action-row { display: flex; gap: 8px; margin-top: 8px; }
+  .undo-btn {
+    flex: 1; padding: 11px; font-size: 14px;
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary); color: var(--text-primary);
+    cursor: pointer; font-family: var(--font);
+  }
+  .undo-btn:hover { background: var(--bg-tertiary); }
+  .next-btn {
+    flex: 2; padding: 11px; font-size: 14px; font-weight: 600;
+    border: none; border-radius: var(--radius-md);
+    background: var(--green); color: #fff; cursor: pointer; font-family: var(--font);
+  }
+  .next-btn:hover { background: var(--green-dark); }
+
+  /* FOOTER */
+  .footer {
+    text-align: center; padding: 20px 0 4px;
+    font-size: 12px; color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .footer a { color: var(--text-secondary); text-decoration: none; }
+  .footer a:hover { color: var(--text-primary); }
+
+  /* WIN */
+  @keyframes winSlideDown {
+    from { transform: translateY(-40px); opacity: 0; }
+    to   { transform: translateY(0);     opacity: 1; }
+  }
+  @keyframes winFadeUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+  @keyframes winPop {
+    0%   { transform: scale(0.5); opacity: 0; }
+    70%  { transform: scale(1.15); }
+    100% { transform: scale(1);   opacity: 1; }
+  }
+  @keyframes winPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(29,158,117,0.4); }
+    50%       { box-shadow: 0 0 0 12px rgba(29,158,117,0); }
+  }
+  @keyframes countUp {
+    from { opacity: 0; transform: scale(0.7); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-10px) rotate(0deg);   opacity: 1; }
+    100% { transform: translateY(80px)  rotate(360deg); opacity: 0; }
+  }
+  .win-screen { text-align: center; padding: 20px 16px 32px; }
+
+  .win-banner {
+    background: var(--green);
+    border-radius: var(--radius-lg);
+    padding: 22px 20px 20px;
+    margin-bottom: 16px;
+    position: relative; overflow: hidden;
+    animation: winSlideDown 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .win-banner-confetti {
+    position: absolute; top: 0; left: 0; right: 0; height: 100%;
+    pointer-events: none; overflow: hidden;
+  }
+  .confetti-dot {
+    position: absolute; width: 7px; height: 7px;
+    border-radius: 2px;
+    animation: confettiFall 1.2s ease-in forwards;
+  }
+  .win-trophy {
+    font-size: 52px; display: block;
+    animation: winPop 0.6s cubic-bezier(0.34,1.56,0.64,1) 0.2s both;
+    margin-bottom: 10px;
+  }
+  .win-banner-label {
+    font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.75);
+    text-transform: uppercase; letter-spacing: 0.1em;
+    animation: winFadeUp 0.4s ease 0.4s both;
+    margin-bottom: 4px;
+  }
+  .win-name {
+    font-size: 28px; font-weight: 700; color: #fff;
+    animation: winFadeUp 0.4s ease 0.5s both;
+    margin-bottom: 0;
+    line-height: 1.2;
+  }
+
+  .win-pts-card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 14px;
+    animation: winFadeUp 0.4s ease 0.65s both;
+  }
+  .win-pts-label {
+    font-size: 11px; font-weight: 500; color: var(--text-secondary);
+    text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 6px;
+  }
+  .win-pts-value {
+    font-size: 42px; font-weight: 700; color: var(--green);
+    animation: countUp 0.5s cubic-bezier(0.34,1.56,0.64,1) 0.8s both;
+    line-height: 1;
+  }
+  .win-pts-unit { font-size: 16px; font-weight: 500; color: var(--text-secondary); margin-left: 4px; }
+
+  .win-congrats {
+    font-size: 15px; color: var(--text-secondary);
+    animation: winFadeUp 0.4s ease 0.75s both;
+    margin-bottom: 16px;
+  }
+
+  .win-scores-list {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    overflow: hidden; margin-bottom: 16px;
+    animation: winFadeUp 0.4s ease 0.85s both;
+  }
+  .win-score-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 0.5px solid var(--border-light);
+    font-size: 14px;
+  }
+  .win-score-row:last-child { border-bottom: none; }
+  .win-score-row.winner-row { background: var(--green-light); }
+  .win-score-name { color: var(--text-primary); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .win-score-pts { color: var(--text-secondary); font-weight: 600; }
+  .win-score-row.winner-row .win-score-pts { color: var(--green-dark); }
+
+  .new-game-btn {
+    padding: 14px 36px; font-size: 16px; font-weight: 600;
+    background: var(--green); color: #fff; border: none;
+    border-radius: var(--radius-md); cursor: pointer; font-family: var(--font);
+    animation: winFadeUp 0.4s ease 0.95s both;
+    animation: winPulse 2s ease 1.2s infinite, winFadeUp 0.4s ease 0.95s both;
+  }
+  .new-game-btn:hover { background: var(--green-dark); }
+
+  /* EDIT OVERLAY */
+  .edit-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.55);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  .edit-card {
+    background: var(--bg-primary);
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius-lg);
+    padding: 18px; width: 300px; max-width: 92%;
+  }
+  .edit-card h3 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: var(--text-primary); }
+  .edit-section { margin-bottom: 14px; }
+  .edit-section-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .edit-marks-row { display: flex; gap: 7px; }
+  .edit-mark-btn {
+    flex: 1; padding: 10px 4px; font-size: 14px; font-weight: 500;
+    border: 0.5px solid var(--border-med);
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary); color: var(--text-secondary);
+    cursor: pointer; font-family: var(--font);
+  }
+  .edit-mark-btn.on { background: var(--green); color: #fff; border-color: var(--green); }
+  .edit-close {
+    width: 100%; padding: 11px; font-size: 14px; font-weight: 600;
+    background: var(--green); color: #fff; border: none;
+    border-radius: var(--radius-md); cursor: pointer; font-family: var(--font);
+    margin-top: 4px;
+  }
+  .edit-close:hover { background: var(--green-dark); }
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- SETUP -->
+<div id="screen-setup" class="screen active">
+  <h1>🎯 Cricket Scorer</h1>
+  <p class="subtitle">Set up your game below</p>
+
+  <div class="setup-card">
+    <h2>Game Mode</h2>
+    <div class="mode-btns">
+      <button class="mode-btn" onclick="setMode('solo')" id="btn-solo">Solo</button>
+      <button class="mode-btn selected" onclick="setMode('individual')" id="btn-individual">Individual</button>
+      <button class="mode-btn" onclick="setMode('teams')" id="btn-teams">2-on-2 Teams</button>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2 id="player-setup-title">Players</h2>
+    <div class="player-list" id="player-list"></div>
+    <button class="add-player-btn" onclick="addPlayer()" id="add-player-btn">+ Add player</button>
+  </div>
+
+  <button class="start-btn" id="start-btn" onclick="startGame()">Start Game</button>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="screen">
+  <div class="turn-banner" id="turn-banner">
+    <div>
+      <div class="label" id="turn-label">Current turn</div>
+      <div class="name" id="current-player-name">Player</div>
+    </div>
+    <div class="throws" id="throws-left">3 throws left</div>
+  </div>
+
+  <div class="scoreboard" id="scoreboard"></div>
+
+  <div class="input-area">
+    <div class="input-label">Tap number hit &mdash; <span id="throw-indicator" style="color:var(--green);font-weight:600"></span></div>
+    <div class="num-grid" id="num-grid"></div>
+    <div class="action-row">
+      <button class="undo-btn" onclick="undoThrow()">↩ Undo</button>
+      <button class="next-btn" onclick="nextTurn()">Next Turn →</button>
+    </div>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="screen-win" class="screen win-screen">
+  <div class="win-banner" id="win-banner">
+    <div class="win-banner-confetti" id="win-confetti"></div>
+    <div class="win-trophy">🏆</div>
+    <div class="win-banner-label">Winner</div>
+    <div class="win-name" id="win-name"></div>
+  </div>
+
+  <div class="win-pts-card" id="win-pts-card">
+    <div class="win-pts-label">Total Points Scored</div>
+    <div class="win-pts-value" id="win-pts-value">0<span class="win-pts-unit">pts</span></div>
+  </div>
+
+  <div class="win-congrats" id="win-congrats"></div>
+
+  <div class="win-scores-list" id="win-scores-list"></div>
+
+  <button class="new-game-btn" onclick="showSetup()">🎯 New Game</button>
+</div>
+
+<!-- EDIT OVERLAY -->
+<div id="edit-overlay" class="edit-overlay" style="display:none">
+  <div class="edit-card">
+    <h3 id="edit-title">Edit marks</h3>
+    <div id="edit-body"></div>
+    <button class="edit-close" onclick="closeEdit()">Done</button>
+  </div>
+</div>
+
+</div>
+
+<script>
+const NUMBERS = [20,19,18,17,16,15,'B'];
+let mode = 'individual';
+let players = [];
+let state = {};
+let currentPlayerIdx = 0;
+let throwsThisTurn = [];
+let history = [];
+let editTarget = null;
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-solo').classList.toggle('selected', m==='solo');
+  document.getElementById('btn-individual').classList.toggle('selected', m==='individual');
+  document.getElementById('btn-teams').classList.toggle('selected', m==='teams');
+  document.getElementById('player-setup-title').textContent = m==='teams' ? 'Teams (2 per team)' : 'Players';
+  document.getElementById('add-player-btn').style.display = (m==='teams' || m==='solo') ? 'none' : '';
+  renderPlayerList();
+}
+
+function renderPlayerList() {
+  const list = document.getElementById('player-list');
+  if (mode === 'solo') {
+    if (players.length !== 1) players = [{ name: 'Player 1', id: 0 }];
+    list.innerHTML = `<div class="player-row">
+      <input value="${players[0].name}" placeholder="Your name" oninput="players[0].name=this.value;updateStart()" />
+    </div>`;
+  } else if (mode === 'teams') {
+    const defaults = ['Team A – Player 1','Team A – Player 2','Team B – Player 1','Team B – Player 2'];
+    if (players.length !== 4) players = defaults.map((n,i) => ({ name: n, id: i }));
+    list.innerHTML = players.map((p,i) => `
+      <div class="player-row">
+        <input value="${p.name}" placeholder="${defaults[i]}" oninput="players[${i}].name=this.value;updateStart()" />
+      </div>`).join('');
+  } else {
+    if (players.length === 0 || players.length === 1) players = [{name:'Player 1',id:0},{name:'Player 2',id:1}];
+    list.innerHTML = players.map((p,i) => `
+      <div class="player-row">
+        <input value="${p.name}" placeholder="Player ${i+1}" oninput="players[${i}].name=this.value;updateStart()" />
+        ${players.length > 2 ? `<button class="rm-btn" onclick="removePlayer(${i})">×</button>` : ''}
+      </div>`).join('');
+  }
+  document.getElementById('add-player-btn').textContent = `+ Add player (${players.length}/8)`;
+  updateStart();
+}
+
+function addPlayer() {
+  if (players.length >= 8) return;
+  players.push({ name: 'Player ' + (players.length + 1), id: Date.now() });
+  renderPlayerList();
+}
+
+function removePlayer(i) {
+  if (players.length <= 2) return;
+  players.splice(i, 1);
+  renderPlayerList();
+}
+
+function updateStart() {
+  document.getElementById('start-btn').disabled = players.some(p => !p.name.trim());
+}
+
+function getEntities() {
+  if (mode === 'teams') {
+    const clean = (s, prefix) => s.replace(new RegExp(prefix+'[\\s–-]*','i'),'').trim() || s;
+    return [
+      { id:'A', name: clean(players[0].name,'Team A') + ' & ' + clean(players[1].name,'Team A'), players:[0,1] },
+      { id:'B', name: clean(players[2].name,'Team B') + ' & ' + clean(players[3].name,'Team B'), players:[2,3] }
+    ];
+  }
+  return players.map((p,i) => ({ id: i, name: p.name || 'Player '+(i+1), players:[i] }));
+}
+
+function startGame() {
+  const entities = getEntities();
+  state = { entities, marks: {}, points: {} };
+  entities.forEach(e => {
+    state.marks[e.id] = {};
+    state.points[e.id] = 0;
+    NUMBERS.forEach(n => state.marks[e.id][n] = 0);
+  });
+  currentPlayerIdx = 0;
+  throwsThisTurn = [];
+  history = [];
+  showScreen('game');
+  renderGame();
+}
+
+function showScreen(s) {
+  document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+  document.getElementById('screen-'+s).classList.add('active');
+}
+
+function showSetup() {
+  showScreen('setup');
+  renderPlayerList();
+}
+
+function currentEntity() { return state.entities[currentPlayerIdx]; }
+
+function isAllClosed(num) { return state.entities.every(e => state.marks[e.id][num] >= 3); }
+
+function renderGame() {
+  const ent = currentEntity();
+  const isSolo = state.entities.length === 1;
+  document.getElementById('current-player-name').textContent = ent.name;
+  document.getElementById('turn-label').textContent = isSolo ? 'Solo practice' : 'Current turn';
+  const t = throwsThisTurn.length;
+  document.getElementById('throws-left').textContent = (3-t) + ' throw' + ((3-t)!==1?'s':'') + ' left';
+  document.getElementById('throw-indicator').textContent = t > 0 ? `${t} thrown` : '';
+  document.querySelector('.next-btn').textContent = isSolo ? 'Next Round →' : 'Next Turn →';
+  renderScoreboard();
+  renderNumGrid();
+}
+
+function renderScoreboard() {
+  const sb = document.getElementById('scoreboard');
+  const ents = state.entities;
+  const gridStyle = `grid-template-columns: 36px ${ents.map(()=>'1fr').join(' ')}`;
+
+  let html = `<div class="sb-header" style="${gridStyle}">
+    <div class="sb-col-num"></div>
+    ${ents.map(e => `<div class="sb-col-player">${e.name.length>9?e.name.slice(0,8)+'…':e.name}<br><span style="font-size:13px;color:var(--text-primary);font-weight:600">${state.points[e.id]} pts</span></div>`).join('')}
+  </div>`;
+
+  NUMBERS.forEach(num => {
+    const allClosed = isAllClosed(num);
+    html += `<div class="sb-row ${allClosed?'closed-row':''}" style="${gridStyle}" onclick="openEdit('${num}')" title="Tap to edit">
+      <div class="num-label ${num==='B'?'bull':''}">${num}</div>
+      ${ents.map(e => {
+        const m = state.marks[e.id][num];
+        if (m >= 3) return `<div class="mark-cell"><span class="closed-x">X</span></div>`;
+        let marks = '';
+        for (let i=0;i<3;i++) {
+          marks += i < m
+            ? `<span class="mark hit">${m===1&&i===0?'/': m>=2&&i<2?'/':'●'}</span>`
+            : `<span class="mark"></span>`;
+        }
+        return `<div class="mark-cell">${marks}</div>`;
+      }).join('')}
+    </div>`;
+  });
+
+  sb.innerHTML = html;
+}
+
+function renderNumGrid() {
+  const grid = document.getElementById('num-grid');
+  const curId = currentEntity().id;
+  grid.innerHTML = NUMBERS.map(num => {
+    const myMarks = state.marks[curId][num];
+    const allClosed = isAllClosed(num);
+    const myClosed = myMarks >= 3;
+    let cls = 'num-btn';
+    if (myClosed) cls += ' my-closed';
+    else if (allClosed) cls += ' closed-btn';
+    const miniX = myClosed ? `<span class="mini-x">✕</span>` : '';
+    const label = num === 'B' ? 'BULL' : num;
+    return `<button class="${cls}${num==='B'?' bull-btn':''}" onclick="recordHit('${num}')">${miniX}${label}</button>`;
+  }).join('') +
+  `<button class="num-btn miss-btn" onclick="recordMiss()">MISS</button>`;
+}
+
+function recordHit(num) {
+  if (throwsThisTurn.length >= 3) return;
+  const curId = currentEntity().id;
+  history.push({ snap: JSON.parse(JSON.stringify(state)), throws: [...throwsThisTurn] });
+  throwsThisTurn.push(num);
+
+  const curMarks = state.marks[curId][num];
+  if (curMarks < 3) {
+    state.marks[curId][num]++;
+    if (state.marks[curId][num] === 3) {
+      // closing throw — score if others still open
+      state.entities.forEach(e => {
+        if (e.id !== curId && state.marks[e.id][num] < 3) {
+          state.points[curId] += num === 'B' ? 25 : parseInt(num);
+        }
+      });
+    }
+  } else {
+    // already closed — score if others still open
+    state.entities.forEach(e => {
+      if (e.id !== curId && state.marks[e.id][num] < 3) {
+        state.points[curId] += num === 'B' ? 25 : parseInt(num);
+      }
+    });
+  }
+
+  renderGame();
+  checkWin();
+}
+
+function recordMiss() {
+  if (throwsThisTurn.length >= 3) return;
+  history.push({ snap: JSON.parse(JSON.stringify(state)), throws: [...throwsThisTurn] });
+  throwsThisTurn.push('MISS');
+  renderGame();
+}
+
+function undoThrow() {
+  if (history.length === 0) return;
+  const prev = history.pop();
+  state = prev.snap;
+  throwsThisTurn = prev.throws;
+  renderGame();
+}
+
+function nextTurn() {
+  throwsThisTurn = [];
+  currentPlayerIdx = (currentPlayerIdx + 1) % state.entities.length;
+  renderGame();
+}
+
+function checkWin() {
+  const isSolo = state.entities.length === 1;
+  const winner = state.entities.find(e => {
+    if (!NUMBERS.every(n => state.marks[e.id][n] >= 3)) return false;
+    if (isSolo) return true;
+    const maxOther = Math.max(...state.entities.filter(x=>x.id!==e.id).map(x=>state.points[x.id]));
+    return state.points[e.id] >= maxOther;
+  });
+  if (winner) showWin(winner, isSolo);
+}
+
+function showWin(winner, isSolo) {
+  const pts = state.points[winner.id];
+
+  document.getElementById('win-name').textContent = winner.name;
+  document.getElementById('win-congrats').textContent = isSolo
+    ? 'You closed out the board! Great game!'
+    : 'Congratulations — well thrown! 🎉';
+
+  // confetti dots
+  const confettiEl = document.getElementById('win-confetti');
+  const colors = ['#1D9E75','#FAC775','#9FE1CB','#ffffff','#185FA5','#F09595'];
+  confettiEl.innerHTML = '';
+  for (let i = 0; i < 22; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'confetti-dot';
+    dot.style.left = (Math.random() * 100) + '%';
+    dot.style.top = (Math.random() * 40) + '%';
+    dot.style.background = colors[Math.floor(Math.random() * colors.length)];
+    dot.style.animationDelay = (Math.random() * 0.8) + 's';
+    dot.style.animationDuration = (0.8 + Math.random() * 0.8) + 's';
+    dot.style.width = (5 + Math.random() * 6) + 'px';
+    dot.style.height = (5 + Math.random() * 6) + 'px';
+    confettiEl.appendChild(dot);
+  }
+
+  // animated pts count-up
+  const ptEl = document.getElementById('win-pts-value');
+  if (isSolo && pts === 0) {
+    ptEl.innerHTML = '—<span class="win-pts-unit"> clean</span>';
+  } else {
+    let current = 0;
+    const steps = 30;
+    const increment = pts / steps;
+    const interval = setInterval(() => {
+      current += increment;
+      if (current >= pts) { current = pts; clearInterval(interval); }
+      ptEl.innerHTML = Math.round(current) + '<span class="win-pts-unit">pts</span>';
+    }, 30);
+  }
+
+  // scores list
+  const scoresList = document.getElementById('win-scores-list');
+  if (isSolo) {
+    scoresList.style.display = 'none';
+  } else {
+    scoresList.style.display = '';
+    const sorted = [...state.entities].sort((a,b) => state.points[b.id]-state.points[a.id]);
+    scoresList.innerHTML = sorted.map(e => {
+      const isW = e.id === winner.id;
+      return `<div class="win-score-row ${isW?'winner-row':''}">
+        <span class="win-score-name">${isW ? '🏆 ' : ''}${e.name}</span>
+        <span class="win-score-pts">${state.points[e.id]} pts</span>
+      </div>`;
+    }).join('');
+  }
+
+  showScreen('win');
+}
+
+function openEdit(num) {
+  editTarget = num;
+  document.getElementById('edit-title').textContent = `Edit: ${num==='B'?'Bull':num}`;
+  let html = '';
+  state.entities.forEach(e => {
+    const m = state.marks[e.id][num];
+    const label = e.name.length > 16 ? e.name.slice(0,15)+'…' : e.name;
+    html += `<div class="edit-section">
+      <div class="edit-section-label">${label}</div>
+      <div class="edit-marks-row">
+        ${[0,1,2,3].map(i=>`<button class="edit-mark-btn ${m===i?'on':''}" onclick="setMark('${e.id}','${num}',${i})">${i===3?'✕':i}</button>`).join('')}
+      </div>
+    </div>`;
+  });
+  document.getElementById('edit-body').innerHTML = html;
+  document.getElementById('edit-overlay').style.display = 'flex';
+}
+
+function setMark(eid, num, val) {
+  state.marks[eid][num] = val;
+  openEdit(num);
+  renderScoreboard();
+}
+
+function closeEdit() {
+  document.getElementById('edit-overlay').style.display = 'none';
+  renderGame();
+}
+
+// close edit overlay on background tap
+document.getElementById('edit-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeEdit();
+});
+
+renderPlayerList();
+</script>
+
+<footer class="footer">
+  <div>🎯 Cricket Darts Scorer&#8482;</div>
+  <div>Carlton Franks &mdash; <a href="mailto:cfranks518@gmail.com">cfranks518@gmail.com</a></div>
+  <div>&copy; 2026 Carlton Franks. All rights reserved.</div>
+</footer>
+
+</body>
+</html>
